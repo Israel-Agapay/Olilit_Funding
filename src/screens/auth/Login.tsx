@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import images from "../../constant/images";
 import Ionicons from "react-native-vector-icons/Ionicons";
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import {
   View,
@@ -13,9 +14,6 @@ import {
   Platform,
   ActivityIndicator,
 } from "react-native";
-
-const HARDCODED_EMAIL = "admin@olilit.com";
-const HARDCODED_PASSWORD = "admin123";
 
 export default function Login({ navigation }: { navigation: any }) {
   const [email, setEmail] = useState("");
@@ -49,18 +47,27 @@ export default function Login({ navigation }: { navigation: any }) {
     setIsLoading(true);
 
     try {
-      await new Promise<void>((resolve) => setTimeout(resolve, 1500));
+      const res = await fetch("http://10.0.2.2:5000/login", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          email: email.trim().toLowerCase(),
+          password,
+        }),
+      });
 
-      if (
-        email.trim().toLowerCase() === HARDCODED_EMAIL &&
-        password === HARDCODED_PASSWORD
-      ) {
-        navigation.replace("Main"); // goes to Tab Navigator (Dashboard)
+      const data = await res.json();
+
+      if (res.ok) {
+        await AsyncStorage.setItem("user", JSON.stringify(data.user));
+        navigation.replace("Main");
       } else {
-        setErrors({ submit: "Invalid email or password. Please try again." });
+        setErrors({ submit: data.message || "Login failed" });
       }
     } catch (error) {
-      setErrors({ submit: (error as Error).message || "Login failed." });
+      setErrors({ submit: "Network error. Check your connection." });
     } finally {
       setIsLoading(false);
     }
@@ -87,7 +94,6 @@ export default function Login({ navigation }: { navigation: any }) {
                 </Text>
               </View>
 
-              {/* Email */}
               <View>
                 <Text className="font-jakarta-medium mb-2">Email</Text>
                 <TextInput
@@ -95,7 +101,11 @@ export default function Login({ navigation }: { navigation: any }) {
                   value={email}
                   onChangeText={(text) => {
                     setEmail(text);
-                    setErrors((prev) => ({ ...prev, email: undefined, submit: undefined }));
+                    setErrors((prev) => ({
+                      ...prev,
+                      email: undefined,
+                      submit: undefined,
+                    }));
                   }}
                   keyboardType="email-address"
                   autoCapitalize="none"
@@ -118,7 +128,11 @@ export default function Login({ navigation }: { navigation: any }) {
                     value={password}
                     onChangeText={(text) => {
                       setPassword(text);
-                      setErrors((prev) => ({ ...prev, password: undefined, submit: undefined }));
+                      setErrors((prev) => ({
+                        ...prev,
+                        password: undefined,
+                        submit: undefined,
+                      }));
                     }}
                     className="flex-1"
                   />
@@ -155,8 +169,8 @@ export default function Login({ navigation }: { navigation: any }) {
               <Pressable
                 className="w-full h-[52px] bg-[#8BC240] rounded-2xl justify-center items-center"
                 onPress={handleLogin}
-                disabled={isLoading}>
-                  
+                disabled={isLoading}
+              >
                 {isLoading ? (
                   <ActivityIndicator color="white" size="small" />
                 ) : (
@@ -170,7 +184,9 @@ export default function Login({ navigation }: { navigation: any }) {
 
           {/* Footer */}
           <View className="items-center pb-8">
-            <Text className="text-[#232B39] text-[10px] mb-1">Powered by:</Text>
+            <Text className="text-[#232B39] text-[10px] mb-1">
+              Powered by:
+            </Text>
             <Image
               source={images.legalSync}
               className="w-[40%] max-w-[120px] h-[30px] mb-3"
